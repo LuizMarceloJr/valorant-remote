@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1923">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VAL Remote">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/teko-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<title>Valorant Remote</title>
+<style>
+  /* Dark slate with a red accent and hard, cut corners instead of League Remote's painted gold art:
+     everything here is CSS, so the app needs no image files of its own. Fonts are bundled (SIL Open
+     Font License) so they work offline. */
+  @font-face { font-family: 'Teko'; src: url(/fonts/teko-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Teko'; src: url(/fonts/teko-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+  :root {
+    --bg: #0f1923; --panel: #17232f; --panel-2: #1e2c3a; --line: rgba(236, 232, 225, .14);
+    --text: #ece8e1; --muted: #8b978f; --red: #ff4655; --red-dk: #bd3944; --teal: #3ed3c0; --green: #3ed37e;
+    --display: 'Teko', 'Arial Narrow', sans-serif; /* titles: bold condensed, always uppercase */
+    --body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: radial-gradient(120% 60% at 50% 0%, #1b2a38 0%, #0f1923 60%) fixed, var(--bg); }
+  html, body { margin: 0; color: var(--text); font: 500 15px/1.4 var(--body); -webkit-font-smoothing: antialiased; }
+  body { min-height: 100dvh; padding-top: env(safe-area-inset-top, 0px); position: relative; }
+  /* faint diagonal stripes behind everything */
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+    background: repeating-linear-gradient(-55deg, transparent 0 46px, rgba(255, 255, 255, .018) 46px 48px); }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; }
+  .hidden { display: none !important; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; background: rgba(15, 25, 35, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header .logo { width: 36px; height: 36px; }
+  .brand { text-align: center; min-width: 0; }
+  header h1 { margin: 0; font: 700 26px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  @media (max-width: 374px) { header h1 { font-size: 22px; } }
+  header h1 span { color: var(--red); }
+  .status { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 3px; min-width: 0; }
+  #who { color: var(--muted); font-weight: 400; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); flex: none; box-shadow: 0 0 6px rgba(255, 70, 85, .7); }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px rgba(62, 211, 126, .9); }
+  .hdr-btns { display: flex; justify-content: flex-end; }
+  #info-btn, #chat-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font: 700 22px var(--display); }
+  #chat-btn svg { width: 24px; height: 24px; }
+  .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 700 11px/18px var(--body); color: #fff; background: var(--red); text-align: center; }
+
+  main { padding: 18px 14px 20px; }
+  .card { text-align: center; padding-top: 10px; }
+  .card h2 { margin: 0 0 6px; font: 700 44px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
+  .card p { margin: 0; font-size: 15.5px; font-weight: 400; color: var(--muted); }
+  .big { font: 700 64px/1 var(--display); font-variant-numeric: tabular-nums; }
+
+  /* section titles: "MODO ————" */
+  .sec { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; font: 700 21px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: left; }
+  .sec::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  /* buttons with one cut corner */
+  .btn {
+    --h: 60px; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: var(--h); margin-top: 14px;
+    font: 700 26px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--text);
+    background: var(--panel-2); clip-path: var(--cut); white-space: nowrap; transition: filter .15s, transform .08s;
+  }
+  .btn:disabled { filter: grayscale(.9) brightness(.55); }
+  .btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(1.15); }
+  .btn.primary { background: var(--red); color: #fff; }
+  .btn.huge { --h: 84px; font-size: 36px; }
+  .btn.ghost { --h: 54px; font-size: 22px; background: transparent; outline: 1px solid var(--line); outline-offset: -1px; clip-path: none; }
+  #cancel-btn { width: 240px; margin: 22px auto 0; }
+
+  /* queue (game mode) list */
+  .queues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .queues button { height: 52px; padding: 0 12px; text-align: left; font: 500 14.5px/1.15 var(--body); background: var(--panel); border-left: 3px solid transparent; }
+  .queues button.on { background: var(--panel-2); border-left-color: var(--red); color: #fff; font-weight: 700; }
+  .queues button:disabled { opacity: .35; }
+  #find-btn { margin-top: 24px; }
+
+  /* searching ring */
+  .ring { position: relative; width: 190px; height: 190px; margin: 24px auto 14px; display: grid; place-items: center; }
+  .ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--line); }
+  .ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 4px solid transparent; border-top-color: var(--red); border-right-color: rgba(255, 70, 85, .3); animation: spin 1.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* match found */
+  #v-found h2 { color: var(--red); font-size: 54px; margin-top: 40px; animation: flash 1s ease-in-out infinite; }
+  @keyframes flash { 50% { opacity: .55; } }
+
+  /* agent select */
+  #ag-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -6px -14px 10px; padding: 14px 14px 12px; background: linear-gradient(90deg, rgba(15, 25, 35, .96) 30%, rgba(15, 25, 35, .55)), var(--map) center / cover no-repeat; border-bottom: 1px solid var(--line); }
+  #ag-title { font: 700 34px/1 var(--display); letter-spacing: .03em; text-transform: uppercase; }
+  #ag-sub { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+  #ag-timer {
+    --p: 1; width: 72px; height: 72px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    font: 700 34px/1 var(--display); font-variant-numeric: tabular-nums; color: #fff;
+    background: radial-gradient(closest-side, var(--bg) 80%, transparent 82%), conic-gradient(var(--teal) calc(var(--p) * 1turn), rgba(62, 211, 192, .14) 0);
+  }
+  #ag-timer:empty { visibility: hidden; }
+  #ag-timer.warn { background: radial-gradient(closest-side, #23131a 80%, transparent 82%), conic-gradient(var(--red) calc(var(--p) * 1turn), rgba(255, 70, 85, .18) 0); }
+  .team-lbl { display: flex; justify-content: space-between; font: 700 19px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .team-lbl span:last-child { font: 500 13px var(--body); letter-spacing: 0; text-transform: none; }
+  #t-mine { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .face { position: relative; aspect-ratio: 1; width: 100%; background: var(--panel) center / cover; clip-path: var(--cut); }
+  .face.picking { opacity: .5; }
+  .face.me::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -4px 0 var(--teal); }
+  .face.locked.me::after { box-shadow: inset 0 -4px 0 var(--red); }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 10px; padding: 0 14px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; height: 34px; padding: 0 14px; font: 600 13.5px var(--body); color: var(--muted); background: var(--panel); }
+  .chips button.on { color: #fff; background: var(--red); }
+
+  #search {
+    width: 100%; height: 44px; padding: 0 14px 0 42px; outline: none; font: 400 15px var(--body); color: var(--text);
+    background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b978f' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 13px center / 19px;
+    border: 1px solid transparent; border-radius: 0;
+  }
+  #search::placeholder { color: var(--muted); }
+  #search:focus { border-color: var(--red); }
+  #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; padding-bottom: calc(120px + var(--safe-b)); }
+  .ag { padding: 0; position: relative; text-align: center; }
+  .ag .img { aspect-ratio: 1; background: var(--panel); clip-path: var(--cut); display: grid; place-items: center; font: 600 24px var(--display); color: #4a5866; position: relative; overflow: hidden; transition: transform .1s; }
+  .ag:active .img { transform: scale(.96); }
+  .ag img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ag .name { display: block; margin-top: 4px; font: 500 12px/1.1 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag.fav .img::after { content: '★'; position: absolute; top: 3px; right: 6px; z-index: 1; color: #f2c94c; font-size: 13px; text-shadow: 0 0 4px #000; }
+  .ag.sel .img { background: var(--panel-2); box-shadow: inset 0 0 0 2px var(--teal); }
+  .ag.sel .img img { outline: 2px solid var(--teal); outline-offset: -2px; }
+  .ag.sel .name { color: var(--text); }
+  .ag.sel.pending .img img { outline-style: dashed; }
+  .ag.off { opacity: .22; filter: grayscale(1); }
+  #grid-legend { margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
+  .divider { grid-column: 1 / -1; height: 1px; background: var(--line); }
+
+  #stale { position: sticky; top: 72px; z-index: 7; padding: 10px 16px; text-align: center; font-weight: 700; color: #fff; background: var(--red-dk); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+  body.stale main, body.stale #dock { opacity: .45; }
+  /* Floats above the page and lets taps through: hiding it can never move what is being tapped. */
+  #sound-hint { position: fixed; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); z-index: 8; pointer-events: none; white-space: nowrap; padding: 7px 14px; font-size: 12.5px; background: rgba(23, 35, 47, .95); border: 1px solid var(--line); }
+  body[data-view="agent"] #sound-hint { display: none; } /* the bottom bar lives there */
+
+  /* bottom bar in agent select */
+  #dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px calc(12px + var(--safe-b)); background: rgba(15, 25, 35, .98); border-top: 2px solid var(--red); box-shadow: 0 -8px 30px rgba(0, 0, 0, .6); }
+  #dock .face { width: 60px; }
+  #dock-info { min-width: 0; position: relative; }
+  #dock-name { padding-right: 26px; font: 700 28px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dock-hint { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  #dock-hint::first-line { color: var(--teal); }
+  #fav-btn { position: absolute; right: 0; top: -2px; font-size: 24px; color: var(--muted); padding: 2px; }
+  #fav-btn.on { color: #f2c94c; }
+  #lock-btn { --h: 56px; width: auto; min-width: 0; margin: 0; padding: 0 16px; font-size: 25px; }
+
+  @media (max-width: 374px) {
+    #dock { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; padding-left: 10px; padding-right: 10px; }
+    #dock .face { width: 50px; }
+    #dock-name { font-size: 24px; }
+    #lock-btn { --h: 52px; padding: 0 12px; font-size: 22px; }
+    #grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* info sheet */
+  #sheet { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; background: rgba(0, 4, 8, .72); }
+  #sheet .inner { width: 100%; padding: 22px 16px calc(20px + var(--safe-b)); background: var(--panel); border-top: 2px solid var(--red); }
+  #sheet h3 { margin: 0 0 8px; font: 700 32px/1 var(--display); text-transform: uppercase; }
+  #sheet p { margin: 8px 0; color: var(--muted); font-size: 14px; font-weight: 400; }
+
+  #pair input { width: 100%; margin-top: 18px; padding: 14px; text-align: center; text-transform: lowercase; font: 700 34px var(--display); letter-spacing: .3em; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
+
+  /* agent select that hasn't loaded on the PC yet: the grid waits */
+  .ag.wait { opacity: .35; pointer-events: none; }
+  #grid-legend.wait { color: var(--teal); font-weight: 600; }
+
+  /* lobby: party, invites, two buttons side by side */
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row2 .btn { margin-top: 10px; font-size: 20px; }
+  #range-btn { margin-top: 8px; font-size: 20px; }
+  .member { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 6px; text-align: left; background: var(--panel); }
+  .member img { width: 38px; height: 38px; object-fit: cover; flex: none; background: var(--panel-2); }
+  .member .who { flex: 1; min-width: 0; }
+  .member .who b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .who b small { color: var(--muted); font-weight: 400; }
+  .member .who span { font-size: 12px; color: var(--muted); }
+  .member .who span.leader { color: var(--teal); }
+  .member button { flex: none; height: 32px; padding: 0 10px; font: 600 12.5px var(--body); color: var(--muted); outline: 1px solid var(--line); outline-offset: -1px; }
+  .invite-card { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 14px; text-align: left; background: #10302a; border-left: 3px solid var(--green); }
+  .invite-card span { flex: 1; font-size: 14px; }
+  .invite-card button { height: 36px; padding: 0 14px; font: 700 13px var(--body); background: var(--green); color: #06251a; }
+
+  /* weapons and skins sheet; friends and chat sheet */
+  #wp-sheet, #social-sheet { position: fixed; inset: 0; z-index: 11; display: flex; align-items: flex-end; background: rgba(0, 4, 8, .72); }
+  #wp-sheet .inner, #social-sheet .inner { width: 100%; height: 88dvh; display: flex; flex-direction: column; background: var(--bg); border-top: 2px solid var(--red); }
+  #so-body { flex: 1; overflow-y: auto; padding: 12px 14px; }
+  #so-body.busy { pointer-events: none; opacity: .55; }
+  .riot-id { display: flex; gap: 8px; margin-bottom: 14px; }
+  .riot-id input, #so-input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: 400 15px var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 0; outline: none; }
+  .riot-id input:focus, #so-input:focus { border-color: var(--red); }
+  .riot-id .btn, #so-send { --h: 44px; width: auto; margin: 0; padding: 0 16px; font-size: 20px; }
+  .friend { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .friend .who { flex: 1; min-width: 0; }
+  .friend .who b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .friend .who b small { color: var(--muted); font-weight: 400; }
+  .friend .who span { font-size: 12px; color: var(--muted); }
+  .friend .who span.val { color: var(--teal); }
+  .friend .who span.away { color: #e8b84a; }
+  .friend button { position: relative; flex: none; height: 34px; padding: 0 12px; font: 600 13px var(--body); background: var(--panel); }
+  .friend button .badge { top: -7px; right: -6px; }
+  .msgs { display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 82%; padding: 8px 11px; font-size: 14.5px; line-height: 1.35; background: var(--panel); white-space: pre-wrap; word-break: break-word; }
+  .msg.mine { align-self: flex-end; background: #3a1820; }
+  .msg time { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); }
+  #so-form { display: flex; gap: 8px; padding: 10px 14px calc(12px + var(--safe-b)); border-top: 1px solid var(--line); }
+  .wp-head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+  .wp-head h3 { margin: 0; text-align: center; font: 700 30px/1 var(--display); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wp-head button { height: 40px; font: 600 24px var(--body); color: var(--muted); }
+  #wp-body { flex: 1; overflow-y: auto; padding: 12px 14px calc(20px + var(--safe-b)); }
+  #wp-body.busy { pointer-events: none; opacity: .55; }
+  .wp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .wp { display: flex; flex-direction: column; gap: 6px; padding: 10px; text-align: left; background: var(--panel); clip-path: var(--cut); }
+  .wp img, .sk img { width: 100%; height: 54px; object-fit: contain; }
+  .wp b { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
+  .wp small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sk { display: block; width: 100%; margin-bottom: 8px; padding: 10px 12px; text-align: left; background: var(--panel); border-left: 3px solid transparent; }
+  .sk.cur { border-left-color: var(--teal); background: var(--panel-2); }
+  .sk img { height: 70px; }
+  .sk .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-weight: 600; }
+  .sk .row span:last-child { font: 700 11px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
+  .chromas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chromas button { height: 30px; padding: 0 10px; font: 500 12.5px var(--body); color: var(--muted); background: var(--bg); }
+  .chromas button.on { color: #fff; outline: 1px solid var(--teal); }
+
+  #toast { position: fixed; left: 14px; right: 14px; bottom: calc(108px + var(--safe-b)); z-index: 20; padding: 13px 14px; font-weight: 600; text-align: center; color: #ffdce1; background: #3a1820; border-left: 4px solid var(--red); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+  #toast.ok { color: #dbfcec; background: #10302a; border-left-color: var(--green); }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" aria-hidden="true" viewBox="0 0 64 64"><use href="#logo-mark"/></svg>
+  <div class="brand"><h1>Valorant <span>Remote</span></h1><span class="status"><span class="dot" id="dot"></span><span id="who"></span></span></div>
+  <div class="hdr-btns">
+    <button id="chat-btn" aria-label="Amigos e chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="chat-badge" class="badge hidden"></span></button>
+    <button id="info-btn" aria-label="Sobre">?</button>
+  </div>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-mark" viewBox="0 0 64 64">
+    <path d="M6 4h44l8 8v48H14l-8-8z" fill="#ff4655"/>
+    <rect x="22" y="12" width="22" height="40" rx="4" fill="#0f1923"/>
+    <circle cx="33" cy="32" r="6" fill="none" stroke="#ece8e1" stroke-width="3"/>
+    <path d="M33 21v5M33 38v5M22 32h5M39 32h5" stroke="#ece8e1" stroke-width="3"/>
+  </symbol>
+</svg>
+
+<div id="stale" class="hidden">⚠ Sem conexão com o PC — o que você vê pode estar desatualizado. Reconectando…</div>
+<div id="sound-hint">🔔 Toque uma vez na tela para ligar som, voz e vibração</div>
+<main>
+  <!-- pairing -->
+  <section id="v-pair" class="card hidden">
+    <h2>Parear com o PC</h2>
+    <p>Digite o código de 6 letras que aparece na janela do Valorant Remote no seu PC.</p>
+    <form id="pair"><input id="pair-code" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abc123"><button class="btn primary">Conectar</button></form>
+  </section>
+
+  <!-- can't reach the PC -->
+  <section id="v-offline" class="card hidden">
+    <h2>PC fora de alcance</h2>
+    <p>Confira se o Valorant Remote está rodando no PC e se o celular está no mesmo Wi-Fi.</p>
+  </section>
+
+  <!-- PC reachable, game closed -->
+  <section id="v-noclient" class="card hidden">
+    <h2 id="noclient-title">Valorant fechado</h2>
+    <p id="noclient-sub">Abra o Valorant no PC. Esta página conecta sozinha.</p>
+  </section>
+
+  <!-- menus -->
+  <section id="v-lobby" class="card hidden">
+    <div id="invites"></div>
+    <h2 id="lobby-title">No lobby</h2>
+    <p id="lobby-sub"></p>
+    <button class="btn primary huge" id="find-btn">Iniciar</button>
+    <div class="sec">Grupo</div>
+    <div id="party"></div>
+    <div class="row2">
+      <button class="btn ghost" id="invite-btn">Convidar</button>
+      <button class="btn ghost" id="open-btn">Grupo fechado</button>
+    </div>
+    <div class="sec">Modo</div>
+    <div class="queues" id="queues"></div>
+    <button class="btn ghost" id="range-btn">Campo de treinamento</button>
+    <div class="row2">
+      <button class="btn ghost skins-btn">Armas e skins</button>
+      <button class="btn ghost" id="social-btn">Amigos e chat</button>
+    </div>
+  </section>
+
+  <!-- searching -->
+  <section id="v-queue" class="card hidden">
+    <h2>Na fila</h2>
+    <p id="queue-mode"></p>
+    <div class="ring"><div class="big" id="queue-time">0:00</div></div>
+    <p>Quando achar a partida, o celular vibra e apita.</p>
+    <button class="btn ghost" id="cancel-btn">Sair da fila</button>
+  </section>
+
+  <!-- match found, before agent select opens -->
+  <section id="v-found" class="card hidden">
+    <h2>Partida encontrada</h2>
+    <p>A seleção de agentes abre em instantes.</p>
+  </section>
+
+  <!-- agent select -->
+  <section id="v-agent" class="hidden">
+    <div id="ag-head"><div><div id="ag-title"></div><div id="ag-sub"></div></div><div id="ag-timer"></div></div>
+    <div class="team-lbl"><span>Seu time</span><span id="enemy-locks"></span></div>
+    <div id="t-mine"></div>
+    <div id="ag-picker">
+      <div class="chips" id="roles"></div>
+      <input id="search" type="search" placeholder="Buscar agente…" autocomplete="off">
+      <p id="grid-legend" class="hidden"></p>
+      <p id="grid-empty" class="hidden" style="color:var(--muted);text-align:center;margin-top:20px">Carregando agentes…</p>
+      <div id="grid"></div>
+    </div>
+    <div id="ag-done" class="card hidden"><h2 id="ag-done-title">Travado</h2><p>Quer trocar a skin de alguma arma antes de começar?</p><button class="btn ghost skins-btn">Armas e skins</button></div>
+  </section>
+
+  <!-- in a match / loading -->
+  <section id="v-other" class="card hidden">
+    <h2 id="other-title"></h2>
+    <p id="other-sub"></p>
+  </section>
+</main>
+
+<div id="dock" class="hidden">
+  <div class="face" id="dock-face"></div>
+  <div id="dock-info"><div id="dock-name">Agente</div><div id="dock-hint"></div><button id="fav-btn" aria-label="Favorito">☆</button></div>
+  <button class="btn primary" id="lock-btn">Travar</button>
+</div>
+
+<div id="sheet" class="hidden">
+  <div class="inner">
+    <h3>Valorant Remote</h3>
+    <p>Cuide do lobby, do grupo, das skins e das mensagens para amigos, entre na fila e trave seu agente pelo celular. Nada trava sozinho: o agente só é travado quando você toca em Travar.</p>
+    <p>Uma página no celular não consegue alertar com a tela apagada ou em segundo plano. Deixe-a aberta enquanto estiver na fila. A vibração funciona no Android; o iPhone não deixa páginas vibrarem.</p>
+    <p>Som próprio: coloque um arquivo de áudio chamado <b>partida-encontrada</b> (e, se quiser, <b>selecao-de-agente</b>), em mp3, wav, ogg ou m4a, na pasta <b>%APPDATA%\ValorantRemote\sons</b> do PC.</p>
+    <p id="version"></p>
+    <button class="btn ghost" id="unpair-btn">Desparear este celular</button>
+    <button class="btn" id="close-sheet">Fechar</button>
+  </div>
+</div>
+<!-- weapons and skins -->
+<div id="wp-sheet" class="hidden">
+  <div class="inner">
+    <div class="wp-head"><button id="wp-back" style="visibility:hidden" aria-label="Voltar">‹</button><h3 id="wp-title">Armas</h3><button id="wp-close" aria-label="Fechar">✕</button></div>
+    <div id="wp-body"></div>
+  </div>
+</div>
+<!-- friends, invites and private chat -->
+<div id="social-sheet" class="hidden">
+  <div class="inner">
+    <div class="wp-head"><button id="so-back" style="visibility:hidden" aria-label="Voltar">‹</button><h3 id="so-title">Amigos</h3><button id="so-close" aria-label="Fechar">✕</button></div>
+    <div id="so-body"></div>
+    <form id="so-form" class="hidden"><input id="so-input" maxlength="500" autocomplete="off" placeholder="Mensagem…"><button class="btn primary" id="so-send">Enviar</button></form>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const QUEUES = [['competitive', 'Competitivo'], ['unrated', 'Sem classificação'], ['swiftplay', 'Frenético'], ['spikerush', 'Disputa da Spike'],
+  ['deathmatch', 'Mata-mata'], ['hurm', 'Mata-mata em equipe'], ['ggteam', 'Escalação']];
+const queueName = id => QUEUES.find(([q]) => q === id)?.[1] || '';
+const VIEWS = ['pair', 'offline', 'noclient', 'lobby', 'queue', 'found', 'agent', 'other'];
+
+// ---------- pairing key ----------
+// Storage can be refused (private browsing, strict privacy settings, embedded frames): the app must
+// keep working then, it just won't remember the pairing code or favorites.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+let key = store.get('vr-key') || '';
+const fromHash = new URLSearchParams(location.hash.slice(1)).get('k');
+if (fromHash) { key = fromHash; store.set('vr-key', key); history.replaceState(null, '', location.pathname); }
+
+// Every request gives up after a timeout, so a dropped connection can never freeze the screen.
+async function api(method, path, body, timeoutMs = 4000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let r, text;
+  try {
+    r = await fetch(path, {
+      method, signal: ctrl.signal,
+      headers: { 'X-Key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    text = await r.text();
+  } catch (e) {
+    throw Object.assign(new Error('Sem resposta do PC'), { status: 0, noAnswer: true });
+  } finally {
+    clearTimeout(timer);
+  }
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch {}
+  if (!r.ok) throw Object.assign(new Error(data.error || `Erro ${r.status}`), { status: r.status, data });
+  return data;
+}
+// Sends one action; true when the PC confirmed it. A second tap while the first is on its way is ignored.
+const inFlight = new Set();
+async function act(path, body, okMsg) {
+  if (inFlight.has(path)) return false;
+  inFlight.add(path);
+  try { await api('POST', path, body, 8000); if (okMsg) toast(okMsg, true); poll(); return true; }
+  catch (e) { toast(e.message); return false; }
+  finally { inFlight.delete(path); }
+}
+
+let toastTimer;
+function toast(msg, ok) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = ok ? 'ok' : '';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+// ---------- sound + vibration alerts ----------
+let audio;
+addEventListener('click', e => { if (Date.now() - viewChangedAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+function unlockAudio() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    // a silent sound started inside the tap is what unlocks audio on iPhones
+    const src = audio.createBufferSource(); src.buffer = audio.createBuffer(1, 1, 22050); src.connect(audio.destination); src.start(0);
+    audio.resume().then(() => { if (audio.state === 'running') $('#sound-hint').classList.add('hidden'); }).catch(() => {});
+    // same for the voice: the first sentence has to be spoken inside a tap, so speak a silent one
+    if (!voiceUnlocked && window.speechSynthesis) {
+      voiceUnlocked = true;
+      const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+    }
+    loadCustomSounds();
+  } catch {}
+}
+let voiceUnlocked = false;
+
+// ---------- the two big alerts ----------
+// The player can drop their own audio files in the "sons" folder on the PC (see server.js); without
+// them the phone plays its own tone for a found match and says "Selecione um agente" out loud.
+const customSounds = {};
+let customLoaded = false;
+async function loadCustomSounds() {
+  if (customLoaded || !audio) return;
+  customLoaded = true;
+  for (const name of ['partida-encontrada', 'selecao-de-agente']) {
+    try {
+      const r = await fetch(`/sound/${name}`, { cache: 'no-store' });
+      if (r.ok) customSounds[name] = await audio.decodeAudioData(await r.arrayBuffer());
+    } catch {}
+  }
+}
+function playBuffer(buf) {
+  const src = audio.createBufferSource(); src.buffer = buf; src.connect(audio.destination); src.start();
+}
+// A short rising chime made on the phone (not the game's sound).
+function chime() {
+  const t0 = audio.currentTime;
+  [[523, 0], [659, .12], [784, .24], [1047, .36], [784, .62], [1047, .74]].forEach(([f, at]) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(0.35, t0 + at + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + .3);
+    o.connect(g).connect(audio.destination); o.start(t0 + at); o.stop(t0 + at + .32);
+  });
+}
+function speak(text) {
+  if (!window.speechSynthesis) return false;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'pt-BR'; u.rate = 1.05;
+  const v = speechSynthesis.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt-br')) || speechSynthesis.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt'));
+  if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  return true;
+}
+function alertMatchFound() {
+  // long and strong, twice: hard to miss with the phone in a pocket (Android; iPhones don't allow it)
+  navigator.vibrate?.([900, 200, 900, 200, 900, 400, 900, 200, 900]);
+  if (!audio) return;
+  audio.resume().catch(() => {});
+  customSounds['partida-encontrada'] ? playBuffer(customSounds['partida-encontrada']) : chime();
+}
+function alertAgentSelect() {
+  navigator.vibrate?.([400, 150, 400]);
+  if (audio) audio.resume().catch(() => {});
+  if (audio && customSounds['selecao-de-agente']) playBuffer(customSounds['selecao-de-agente']);
+  else if (!speak('Selecione um agente') && audio) chime();
+}
+addEventListener('pointerup', unlockAudio);
+addEventListener('click', unlockAudio);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) audio?.resume().catch(() => {}); });
+function alertUser(pattern = [300, 120, 300]) {
+  navigator.vibrate?.(pattern);
+  audio?.resume().catch(() => {});
+  if (!audio) return;
+  pattern.forEach((_, i) => {
+    if (i % 2) return;
+    const o = audio.createOscillator(), g = audio.createGain();
+    const t = audio.currentTime + i * 0.2;
+    o.frequency.value = 880; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.26);
+  });
+}
+
+// ---------- agents ----------
+let agents = [], byId = new Map();
+let favs = new Set((() => { try { return JSON.parse(store.get('vr-favs') || '[]'); } catch { return []; } })());
+let role = '';         // role filter chip ('' = all)
+let selected = '';     // what the phone shows as chosen
+let pendingHover = ''; // a hover sent to the game but not confirmed yet
+let lockedMatch = '';  // the agent select the PC confirmed as locked
+let locking = false;
+const iconUrl = id => `/icon/${id}`;
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+
+let loadingAgents = false, lastAgentTry = 0;
+async function loadAgents() {
+  if (agents.length || loadingAgents || Date.now() - lastAgentTry < 3000) return;
+  loadingAgents = true; lastAgentTry = Date.now();
+  try {
+    agents = await api('GET', '/api/agents', undefined, 12000);
+    byId = new Map(agents.map(a => [a.id.toLowerCase(), a]));
+    buildRoles(); buildGrid();
+  } catch {} // retried on the next render
+  finally { loadingAgents = false; }
+}
+const agent = id => id ? byId.get(id.toLowerCase()) : null;
+
+function buildRoles() {
+  const box = $('#roles');
+  box.innerHTML = '';
+  for (const r of ['', ...new Set(agents.map(a => a.role).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))) {
+    const b = document.createElement('button');
+    b.textContent = r || 'Todos';
+    b.classList.toggle('on', r === role);
+    b.onclick = () => { role = r; for (const x of box.children) x.classList.toggle('on', x === b); filterGrid(); };
+    box.append(b);
+  }
+}
+
+function buildGrid() {
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  const sorted = [...agents.filter(a => favs.has(a.id)), null, ...agents.filter(a => !favs.has(a.id))];
+  if (!favs.size) sorted.shift();
+  for (const a of sorted) {
+    if (!a) { const d = document.createElement('div'); d.className = 'divider'; grid.append(d); continue; }
+    const b = document.createElement('button');
+    b.className = 'ag' + (favs.has(a.id) ? ' fav' : '');
+    b.dataset.id = a.id;
+    b.dataset.q = norm(a.name);
+    b.dataset.role = a.role;
+    b.innerHTML = `<div class="img"><span></span><img loading="lazy" alt=""></div><span class="name"></span>`;
+    b.querySelector('.img span').textContent = a.name.slice(0, 2);
+    b.querySelector('.name').textContent = a.name;
+    const img = b.querySelector('img');
+    // a busy PC can drop an icon request: try again a few times before showing the initials
+    let tries = 0;
+    img.onerror = () => { if (++tries > 3) return img.remove(); setTimeout(() => { img.src = `${iconUrl(a.id)}?r=${tries}`; }, 800 * tries); };
+    img.src = iconUrl(a.id);
+    b.onclick = () => choose(a.id);
+    grid.append(b);
+  }
+  filterGrid(); paintGrid();
+}
+
+function filterGrid() {
+  const q = norm($('#search').value);
+  for (const b of $('#grid').children) {
+    if (b.dataset.q === undefined) continue;
+    b.classList.toggle('hidden', (!!q && !b.dataset.q.includes(q)) || (!!role && b.dataset.role !== role));
+  }
+  for (const d of $('#grid').querySelectorAll('.divider')) d.classList.toggle('hidden', !!q || !!role);
+}
+$('#search').addEventListener('input', filterGrid);
+
+// Milliseconds until picking opens: 0 = open, -1 = agent select hasn't loaded on the PC yet.
+// The PC holds picking back for a few seconds after the screen loads there (see server.js).
+function unlockLeft() {
+  const ms = state?.pregame?.unlockInMs;
+  if (ms === undefined || ms === 0) return 0;
+  return ms < 0 ? -1 : Math.max(0, ms - (Date.now() - stateAt));
+}
+
+function paintGrid() {
+  const pg = state?.pregame;
+  const wait = unlockLeft();
+  // available === null means the PC couldn't tell which agents you own: only grey out what's clearly taken.
+  const avail = pg?.available ? new Set(pg.available.map(x => x.toLowerCase())) : null;
+  const taken = new Set((pg?.unavailable || []).map(x => x.toLowerCase()));
+  for (const b of $('#grid').children) {
+    if (!b.dataset.id) continue;
+    const id = b.dataset.id.toLowerCase();
+    b.classList.toggle('off', taken.has(id) || (!!avail && !avail.has(id)));
+    b.classList.toggle('wait', wait !== 0);
+    b.classList.toggle('sel', same(b.dataset.id, selected));
+    b.classList.toggle('pending', same(b.dataset.id, selected) && same(b.dataset.id, pendingHover));
+  }
+  // say why tiles are grey, so nobody wonders whether the app is wrong
+  const legend = !pg ? '' :
+    wait < 0 ? 'Esperando a seleção abrir no PC…' :
+    wait > 0 ? `Liberando em ${Math.ceil(wait / 1000)} s — o tempo de a tela carregar no PC` :
+    avail ? 'Em cinza: travado por um aliado ou agente que você não tem.' : 'Em cinza: travado por um aliado.';
+  $('#grid-legend').textContent = legend;
+  $('#grid-legend').classList.toggle('hidden', !legend);
+  $('#grid-legend').classList.toggle('wait', wait !== 0);
+  paintDock();
+}
+
+// Hover an agent. The phone only shows it as chosen in the game once the PC confirms;
+// if the game refuses, the selection goes back to what the game really has.
+async function choose(id) {
+  const pg = state?.pregame;
+  if (!pg || pg.locked || locking || unlockLeft() !== 0) return;
+  selected = id; pendingHover = id;
+  paintGrid();
+  $('#search').blur();
+  try {
+    await api('POST', '/api/hover', { agentId: id, matchId: pg.matchId }, 8000);
+  } catch (e) {
+    if (same(pendingHover, id)) toast(e.noAnswer ? 'Sem resposta do PC — a escolha pode não ter ido' : e.message);
+    if (same(selected, id)) selected = state?.pregame?.selected || '';
+  } finally {
+    if (same(pendingHover, id)) pendingHover = '';
+    lastServerAgent = ''; // re-sync with the game on the next poll
+    paintGrid();
+    poll();
+  }
+}
+
+$('#fav-btn').onclick = () => {
+  const a = agent(selected);
+  if (!a) return;
+  favs.has(a.id) ? favs.delete(a.id) : favs.add(a.id);
+  store.set('vr-favs', JSON.stringify([...favs]));
+  buildGrid();
+};
+
+// Lock in. Success is only shown after the PC has re-read the game and seen the lock.
+$('#lock-btn').onclick = async () => {
+  const pg = state?.pregame;
+  if (!pg || pg.locked || !selected || locking) return;
+  locking = true; paintDock();
+  try {
+    const r = await api('POST', '/api/lock', { agentId: selected, matchId: pg.matchId }, 12000);
+    lockedMatch = pg.matchId;
+    toast(`Travado: ${agent(r.agentId)?.name || ''} ✓`, true);
+  } catch (e) {
+    toast(e.noAnswer ? 'Sem resposta do PC — olhe a tela para ver se travou' : e.message);
+    alertUser([500]);
+  } finally {
+    locking = false;
+    lastServerAgent = '';
+    poll();
+  }
+};
+
+function paintDock() {
+  const pg = state?.pregame;
+  const a = agent(selected);
+  const confirmed = !!pg && !!selected && same(pg.selected, selected) && !same(pendingHover, selected);
+  $('#dock-face').style.backgroundImage = a ? `url(${iconUrl(a.id)})` : '';
+  $('#dock-name').textContent = a ? a.name : 'Agente';
+  $('#fav-btn').classList.toggle('on', !!a && favs.has(a.id));
+  $('#fav-btn').textContent = a && favs.has(a.id) ? '★' : '☆';
+  const btn = $('#lock-btn');
+  btn.textContent = locking ? 'Travando…' : 'Travar';
+  const wait = unlockLeft();
+  btn.disabled = locking || !pg || pg.locked || pg.matchId === lockedMatch || !selected || wait !== 0;
+  $('#dock-hint').textContent = (
+    !pg ? '' :
+    wait !== 0 ? (wait < 0 ? 'Esperando o PC — a seleção ainda não abriu' : `Liberando em ${Math.ceil(wait / 1000)} s — espere a tela carregar no PC`) :
+    locking ? 'Esperando o jogo confirmar…' :
+    pendingHover && same(pendingHover, selected) ? 'Enviando para o jogo…' :
+    !selected ? 'Toque em um agente' :
+    confirmed ? 'Escolhido no jogo ✓ — toque em Travar' :
+    'Ainda não escolhido no jogo'
+  ).replace(' — ', '\n');
+}
+
+// ---------- state + rendering ----------
+let state = null, stateAt = 0, lastPhase = '', lastMatch = '', lastServerAgent = '';
+
+let viewChangedAt = 0;
+function show(view) {
+  if (document.body.dataset.view !== view) viewChangedAt = Date.now();
+  for (const v of VIEWS) $('#v-' + v).classList.toggle('hidden', v !== view);
+  document.body.dataset.view = view;
+  $('#dock').classList.toggle('hidden', !(view === 'agent' && state?.pregame && !state.pregame.locked));
+}
+
+let queuesKey = null;
+function renderQueues(l) {
+  const k = `${l.queueId}/${l.eligible.join()}/${l.isLeader}`;
+  if (queuesKey === k) return;
+  queuesKey = k;
+  const box = $('#queues');
+  box.innerHTML = '';
+  for (const [id, name] of QUEUES) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.classList.toggle('on', id === l.queueId);
+    // the party lists the modes it may queue for; when it lists none, don't guess
+    b.disabled = !l.isLeader || (!!l.eligible.length && !l.eligible.includes(id));
+    b.onclick = () => id !== l.queueId && act('/api/queue', { queueId: id });
+    box.append(b);
+  }
+}
+
+const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const face = p => {
+  const d = document.createElement('div');
+  d.className = 'face' + (p.isMe ? ' me' : '') + (p.locked ? ' locked' : p.agentId ? ' picking' : '');
+  if (p.agentId) d.style.backgroundImage = `url(${iconUrl(p.agentId)})`;
+  return d;
+};
+
+function render() {
+  const s = state;
+  $('#dot').classList.toggle('on', !!s?.connected);
+  $('#who').textContent = s?.player || '';
+  $('#version').textContent = s?.version ? `Valorant Remote v${s.version}` : '';
+  paintChat();
+
+  if (!s.connected) {
+    lastPhase = '';
+    const t = { riot: ['Riot Client fechado', 'Abra o Riot Client e o Valorant no PC. Esta página conecta sozinha.'],
+      login: ['Faça login', 'Entre na sua conta no Riot Client do PC.'],
+      game: ['Valorant fechado', 'Abra o Valorant no PC. Esta página conecta sozinha.'] }[s.reason] || [];
+    $('#noclient-title').textContent = t[0] || 'Valorant fechado';
+    $('#noclient-sub').textContent = t[1] || '';
+    return show('noclient');
+  }
+  const phase = s.phase;
+  if (phase !== lastPhase) {
+    if (phase === 'MatchFound') alertMatchFound();
+    if (phase === 'Pregame') {
+      // "partida encontrada" can be too short to be seen between two polls: then both alerts play here
+      if (lastPhase !== 'MatchFound') { alertMatchFound(); setTimeout(alertAgentSelect, 1800); }
+      else alertAgentSelect();
+    }
+    if (phase === 'Pregame') { lastMatch = ''; $('#search').value = ''; filterGrid(); }
+    // Say plainly when something ended without the user doing it.
+    if (lastPhase === 'Pregame' && phase === 'Lobby') { toast('A seleção de agentes acabou (alguém saiu) — você voltou ao lobby'); alertUser([500]); }
+    lastPhase = phase;
+  }
+
+  switch (phase) {
+    case 'Lobby': {
+      const l = s.lobby;
+      if (!l) return other('No lobby', 'Carregando o grupo…');
+      $('#lobby-title').textContent = l.custom ? 'Personalizada' : queueName(l.queueId) || 'No lobby';
+      $('#lobby-sub').textContent = `${l.members} jogador${l.members > 1 ? 'es' : ''} no grupo` +
+        (l.custom ? ' · inicie a personalizada pelo PC' : !l.isLeader ? ' · só o líder pode iniciar' : '');
+      $('#find-btn').disabled = !l.isLeader || l.custom;
+      renderQueues(l);
+      renderParty(l);
+      return show('lobby');
+    }
+    case 'Matchmaking':
+      $('#queue-mode').textContent = queueName(s.lobby?.queueId);
+      $('#cancel-btn').disabled = !s.lobby?.isLeader;
+      return show('queue');
+    case 'MatchFound':
+      return show('found');
+    case 'Pregame':
+      if (!s.pregame) return other('Seleção de agentes', 'Carregando…');
+      renderPregame();
+      return show('agent');
+    case 'InGame':
+      return other('Em partida', 'Boa partida! Quando acabar, esta página volta para o lobby.');
+    case 'Range':
+      return other('Campo de treinamento', 'Troque de agente no PC, pelo menu do próprio Campo. Quando sair, esta página volta para o lobby.');
+    case 'Loading':
+      return other('Carregando…', 'O Valorant está abrindo.');
+    default:
+      return other(phase, '');
+  }
+}
+
+function other(title, sub) {
+  $('#other-title').textContent = title; $('#other-sub').textContent = sub;
+  show('other');
+}
+
+// ---------- party: members, invites received, open/closed, the Range ----------
+let partyKey = '';
+function renderParty(l) {
+  const key = JSON.stringify([l.people, l.invites, l.open, l.isLeader, l.members]);
+  $('#open-btn').textContent = l.open ? 'Grupo aberto' : 'Grupo fechado';
+  $('#open-btn').disabled = !l.isLeader;
+  $('#range-btn').classList.toggle('hidden', l.members > 1);
+  if (key === partyKey) return;
+  partyKey = key;
+  const box = $('#party');
+  box.replaceChildren(...(l.people || []).map(p => {
+    const row = elt('div', 'member');
+    const img = document.createElement('img'); img.alt = '';
+    if (p.card) img.src = `/card/${p.card}`; else img.style.visibility = 'hidden';
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const who = elt('div', 'who');
+    const b = elt('b', '', p.name || 'Jogador');
+    if (p.tag) b.append(elt('small', '', ` #${p.tag}`));
+    who.append(b, elt('span', p.isLeader ? 'leader' : '', [p.isLeader && 'Líder', p.isMe && 'Você'].filter(Boolean).join(' · ') || 'No grupo'));
+    row.append(img, who);
+    if (l.isLeader && !p.isMe) {
+      const k = elt('button', '', 'Remover');
+      k.onclick = () => confirm(`Remover ${p.name || 'esse jogador'} do grupo?`) && act('/api/party/kick', { puuid: p.puuid }, 'Removido do grupo ✓');
+      row.append(k);
+    }
+    return row;
+  }));
+  // invites this player received: accept here, or just ignore them (they expire on their own)
+  $('#invites').replaceChildren(...(l.invites || []).map(inv => {
+    const c = elt('div', 'invite-card');
+    c.append(elt('span', '', `${inv.from?.name || 'Alguém'}${inv.from?.tag ? ' #' + inv.from.tag : ''} te convidou para o grupo`));
+    const b = elt('button', '', 'Entrar');
+    b.onclick = () => act('/api/party/join', { partyId: inv.partyId }, 'Você entrou no grupo ✓');
+    c.append(b);
+    return c;
+  }));
+}
+$('#open-btn').onclick = () => act('/api/party/open', { open: !state?.lobby?.open });
+$('#range-btn').onclick = () => act('/api/range', undefined, 'Abrindo o Campo de treinamento…');
+$('#invite-btn').onclick = () => openSocial();
+$('#social-btn').onclick = () => openSocial();
+$('#chat-btn').onclick = () => openSocial();
+
+// ---------- friends, invites and private chat ----------
+// The list shows friends who are online (in Valorant first). From the lobby a friend in Valorant can
+// be invited; anyone online can get a message. Messages go through the Riot Client's own chat.
+let soPid = null;         // the open conversation, or null for the friends list
+let soTimer = null;
+let lastChatTs = Number(store.get('vr-chat-ts')) || 0;
+const soBusy = on => $('#so-body').classList.toggle('busy', on);
+const hhmm = ts => new Date(ts).toTimeString().slice(0, 5);
+
+function closeSocial() { soPid = null; clearInterval(soTimer); $('#social-sheet').classList.add('hidden'); }
+
+async function openSocial() {
+  soPid = null; clearInterval(soTimer);
+  $('#social-sheet').classList.remove('hidden');
+  $('#so-back').style.visibility = 'hidden';
+  $('#so-form').classList.add('hidden');
+  $('#so-title').textContent = 'Amigos';
+  const body = $('#so-body');
+  if (!body.childElementCount) body.replaceChildren(elt('p', '', 'Carregando seus amigos…'));
+  try {
+    const friends = await api('GET', '/api/friends', undefined, 8000);
+    if (soPid) return;
+    const inLobby = state?.phase === 'Lobby';
+    const parts = [];
+    if (inLobby) {
+      // invite anyone by Riot ID, like the game's own invite box
+      const f = document.createElement('form'); f.className = 'riot-id';
+      const i = document.createElement('input'); i.placeholder = 'Convidar por Riot ID (Nome#TAG)'; i.autocomplete = 'off'; i.spellcheck = false;
+      const b = elt('button', 'btn primary', 'Convidar');
+      f.append(i, b);
+      f.onsubmit = async e => {
+        e.preventDefault();
+        const id = i.value.trim();
+        if (id && await act('/api/party/invite', { riotId: id }, `Convite enviado para ${id} ✓`)) i.value = '';
+      };
+      parts.push(f);
+    }
+    if (!friends.length) parts.push(elt('p', '', 'Nenhum amigo online agora.'));
+    for (const fr of friends) {
+      const row = elt('div', 'friend');
+      const who = elt('div', 'who');
+      const b = elt('b', '', fr.name); b.append(elt('small', '', ` #${fr.tag}`));
+      who.append(b, elt('span', fr.inValorant ? 'val' : fr.away ? 'away' : '', (fr.away ? 'Ausente · ' : '') + fr.status));
+      row.append(who);
+      if (inLobby && fr.inValorant) {
+        const inv = elt('button', '', 'Convidar');
+        inv.onclick = () => act('/api/party/invite', { puuid: fr.puuid }, `Convite enviado para ${fr.name} ✓`);
+        row.append(inv);
+      }
+      const m = elt('button', '', 'Mensagem');
+      if (fr.unread) m.append(elt('span', 'badge', String(fr.unread)));
+      m.onclick = () => openConversation(fr);
+      row.append(m);
+      parts.push(row);
+    }
+    $('#so-body').replaceChildren(...parts);
+  } catch (e) {
+    $('#so-body').replaceChildren(elt('p', '', e.noAnswer ? 'Sem resposta do PC.' : e.message));
+  }
+}
+
+async function openConversation(fr) {
+  soPid = fr.pid;
+  $('#so-back').style.visibility = '';
+  $('#so-title').textContent = fr.name;
+  $('#so-form').classList.remove('hidden');
+  $('#so-body').replaceChildren(elt('p', '', 'Carregando a conversa…'));
+  await loadMessages(true);
+  clearInterval(soTimer);
+  soTimer = setInterval(() => loadMessages(false), 2500);
+}
+
+let msgsKey = '';
+async function loadMessages(scroll) {
+  const pid = soPid;
+  if (!pid) return;
+  try {
+    const msgs = await api('GET', `/api/chat?pid=${encodeURIComponent(pid)}`, undefined, 6000);
+    if (soPid !== pid) return;
+    const key = msgs.map(m => m.id).join();
+    if (key === msgsKey && !scroll) return;
+    msgsKey = key;
+    const body = $('#so-body');
+    const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
+    const list = elt('div', 'msgs');
+    if (!msgs.length) list.append(elt('p', '', 'Nenhuma mensagem ainda. Diga oi!'));
+    for (const m of msgs) {
+      const d = elt('div', 'msg' + (m.mine ? ' mine' : ''), m.body);
+      d.append(elt('time', '', hhmm(m.ts)));
+      list.append(d);
+    }
+    body.replaceChildren(list);
+    if (scroll || atBottom) body.scrollTop = body.scrollHeight;
+  } catch (e) {
+    if (scroll) $('#so-body').replaceChildren(elt('p', '', e.noAnswer ? 'Sem resposta do PC.' : e.message));
+  }
+}
+
+$('#so-form').onsubmit = async e => {
+  e.preventDefault();
+  const input = $('#so-input'), text = input.value.trim();
+  if (!text || !soPid) return;
+  soBusy(true); $('#so-send').disabled = true;
+  try {
+    await api('POST', '/api/chat', { pid: soPid, message: text }, 8000);
+    input.value = '';
+    await loadMessages(true);
+  } catch (err) {
+    toast(err.noAnswer ? 'Sem resposta do PC — a mensagem pode não ter ido' : err.message);
+  } finally {
+    soBusy(false); $('#so-send').disabled = false;
+  }
+};
+$('#so-back').onclick = () => { msgsKey = ''; openSocial(); };
+$('#so-close').onclick = closeSocial;
+$('#social-sheet').onclick = e => { if (e.target.id === 'social-sheet') closeSocial(); };
+
+// The unread count on the chat button, and a heads-up when a new message arrives.
+function paintChat() {
+  const c = state?.chat;
+  $('#chat-badge').textContent = c?.unread > 9 ? '9+' : String(c?.unread || '');
+  $('#chat-badge').classList.toggle('hidden', !c?.unread);
+  const last = c?.last;
+  if (last && last.ts > lastChatTs) {
+    const first = !lastChatTs;
+    lastChatTs = last.ts; store.set('vr-chat-ts', String(last.ts));
+    if (first) return; // the first look after opening the page is not news
+    if (soPid === last.pid) return loadMessages(false);
+    toast(`💬 ${last.from}: ${last.body.length > 60 ? last.body.slice(0, 60) + '…' : last.body}`, true);
+    navigator.vibrate?.([150, 80, 150]);
+  }
+}
+
+function renderPregame() {
+  const pg = state.pregame;
+  loadAgents(); // no-op once loaded; retries if an earlier load failed
+  $('#grid-empty').classList.toggle('hidden', agents.length > 0);
+
+  // Keep the phone's selection in sync with the game (the game is the truth).
+  if (pg.matchId !== lastMatch) {
+    selected = pg.selected; lastMatch = pg.matchId; lastServerAgent = selected; pendingHover = ''; lockedMatch = '';
+    if (document.activeElement !== $('#search')) { $('#search').value = ''; filterGrid(); }
+  } else if (!pendingHover && !locking && pg.selected !== lastServerAgent) {
+    if (pg.selected) selected = pg.selected;
+    lastServerAgent = pg.selected;
+  }
+
+  const head = $('#ag-head');
+  head.style.setProperty('--map', pg.map ? `url(/map/${pg.map.id})` : 'none');
+  $('#ag-title').textContent = pg.locked ? 'Travado' : 'Escolha seu agente';
+  $('#ag-sub').textContent = [pg.map?.name, queueName(pg.queueId)].filter(Boolean).join(' · ');
+  $('#t-mine').replaceChildren(...pg.allies.map(face));
+  $('#enemy-locks').textContent = pg.enemySize ? `Inimigos travados: ${pg.enemyLocked}/${pg.enemySize}` : '';
+
+  // The grid stays until the agent is locked; after that, a last chance to change skins.
+  const picking = !pg.locked;
+  $('#ag-picker').classList.toggle('hidden', !picking);
+  $('#ag-done').classList.toggle('hidden', picking);
+  $('#ag-done-title').textContent = `Travado: ${agent(pg.selected)?.name || ''}`;
+  paintGrid();
+}
+
+let timerMatch = '', timerMax = 0;
+// countdowns that tick between polls
+setInterval(() => {
+  if (!state?.connected) return;
+  const since = (Date.now() - stateAt) / 1000;
+  if (state.phase === 'Matchmaking') {
+    const from = state.lobby?.queuedSince;
+    // the queue start is Riot's clock, the phone's may differ: shown relative to the PC's time
+    $('#queue-time').textContent = from ? fmt((state.serverTime - from) / 1000 + since) : '0:00';
+  }
+  if (state.phase === 'Pregame' && state.pregame) {
+    // Rounded down, so the phone never shows more time than there really is.
+    const left = Math.max(0, state.pregame.timeLeftMs / 1000 - since);
+    if (state.pregame.matchId !== timerMatch) { timerMatch = state.pregame.matchId; timerMax = left; }
+    timerMax = Math.max(timerMax, left);
+    $('#ag-timer').style.setProperty('--p', timerMax ? (left / timerMax).toFixed(3) : 0);
+    $('#ag-timer').textContent = Math.floor(left);
+    $('#ag-timer').classList.toggle('warn', left < 10);
+    // the "liberando em" countdown, repainted once per second while it runs
+    const wait = Math.ceil(unlockLeft() / 1000);
+    if (wait !== lastWaitShown) { lastWaitShown = wait; paintGrid(); }
+  }
+}, 250);
+let lastWaitShown = 0;
+
+// Polls can overlap (timer + right after a tap); only the newest answer is ever shown,
+// and there is exactly one timer at a time.
+let pollTimer, pollSeq = 0, shownSeq = 0, lastOkAt = 0, appVersion = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  const seq = ++pollSeq;
+  const startedAt = Date.now();
+  try {
+    if (!key) { show('pair'); return; }
+    const s = await api('GET', '/api/state', undefined, 3000);
+    if (seq < shownSeq) return;
+    shownSeq = seq;
+    // The PC was updated while this page was open: load the matching phone app.
+    if (s.version && appVersion && s.version !== appVersion) return location.reload();
+    appVersion ||= s.version;
+    const wasLost = lastOkAt && Date.now() - lastOkAt > 2500;
+    state = s;
+    stateAt = startedAt; // count time from when we asked, so countdowns never run ahead of reality
+    lastOkAt = Date.now();
+    if (wasLost) toast('Reconectado ao PC ✓', true);
+    render();
+  } catch (e) {
+    if (seq < shownSeq) return;
+    if (e.status === 401) { key = ''; store.del('vr-key'); state = null; show('pair'); toast('Código de pareamento errado — escaneie o QR code de novo'); }
+    else if (!state || Date.now() - lastOkAt > 10000) show('offline');
+  } finally {
+    paintConnection();
+    if (seq === pollSeq) {
+      clearTimeout(pollTimer);
+      const fast = state?.phase === 'Pregame' || state?.phase === 'Matchmaking' || state?.phase === 'MatchFound';
+      pollTimer = setTimeout(poll, fast ? 500 : 1000);
+    }
+  }
+}
+
+// A red banner whenever what's on screen might be out of date.
+function paintConnection() {
+  const lost = !!state && (Date.now() - lastOkAt > 2500 || state.stateAgeMs > 2500);
+  $('#stale').classList.toggle('hidden', !lost);
+  document.body.classList.toggle('stale', lost);
+  $('#dot').classList.toggle('on', !lost && !!state?.connected);
+}
+setInterval(paintConnection, 500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+// ---------- weapons and skins ----------
+// Two levels: the weapon list (with the skin each one has now), then one weapon's skins from your
+// collection. A skin is shown as applied only after the PC has read the loadout back with it.
+let wpWeapon = null; // the weapon whose skins are open, or null for the list
+const wpBusy = on => $('#wp-body').classList.toggle('busy', on);
+const skinImg = chromaId => { const i = document.createElement('img'); i.alt = ''; i.loading = 'lazy'; i.src = `/skin/${chromaId}`; i.onerror = () => { i.style.visibility = 'hidden'; }; return i; };
+const elt = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+function closeWeapons() { wpWeapon = null; $('#wp-sheet').classList.add('hidden'); }
+function wpMessage(text) { $('#wp-body').replaceChildren(elt('p', '', text)); }
+
+async function openWeapons() {
+  wpWeapon = null;
+  $('#wp-sheet').classList.remove('hidden');
+  $('#wp-back').style.visibility = 'hidden'; // hidden but still in its column, so the title stays centered
+  $('#wp-title').textContent = 'Armas';
+  wpMessage('Carregando seu loadout…');
+  try {
+    const list = await api('GET', '/api/loadout', undefined, 15000);
+    if (wpWeapon) return;
+    const grid = elt('div', 'wp-grid');
+    for (const w of list) {
+      const b = elt('button', 'wp');
+      b.append(skinImg(w.chromaId), elt('b', '', w.name), elt('small', '', w.skinName));
+      b.onclick = () => openSkins(w.id);
+      grid.append(b);
+    }
+    $('#wp-body').replaceChildren(grid);
+  } catch (e) {
+    wpMessage(e.noAnswer ? 'Sem resposta do PC.' : e.message);
+  }
+}
+
+async function openSkins(weaponId) {
+  wpWeapon = weaponId;
+  $('#wp-back').style.visibility = '';
+  wpMessage('Carregando suas skins…');
+  try {
+    const w = await api('GET', `/api/skins?weapon=${encodeURIComponent(weaponId)}`, undefined, 15000);
+    if (wpWeapon !== weaponId) return;
+    $('#wp-title').textContent = w.name;
+    const box = elt('div');
+    for (const s of w.skins) {
+      const isCur = same(s.id, w.skinId);
+      const b = elt('div', 'sk' + (isCur ? ' cur' : ''));
+      const chroma = isCur && s.chromas.find(c => same(c.id, w.chromaId)) || s.chromas[0];
+      const row = elt('div', 'row');
+      row.append(elt('span', '', s.name), elt('span', '', isCur ? 'Equipada ✓' : ''));
+      b.append(skinImg(chroma.id), row);
+      b.onclick = () => !isCur && applySkin(w, s, s.chromas[0]);
+      // variants (chromas) you own, when there's more than the base one
+      if (s.chromas.length > 1) {
+        const ch = elt('div', 'chromas');
+        for (const c of s.chromas) {
+          const cb = elt('button', isCur && same(c.id, w.chromaId) ? 'on' : '', c.name.replace(s.name, '').replace(/^[\s\\-–]+|[()]/g, '').trim() || 'Base');
+          cb.onclick = e => { e.stopPropagation(); if (!(isCur && same(c.id, w.chromaId))) applySkin(w, s, c); };
+          ch.append(cb);
+        }
+        b.append(ch);
+      }
+      box.append(b);
+    }
+    $('#wp-body').replaceChildren(box);
+  } catch (e) {
+    wpMessage(e.noAnswer ? 'Sem resposta do PC.' : e.message);
+  }
+}
+
+async function applySkin(w, skin, chroma) {
+  wpBusy(true);
+  try {
+    await api('POST', '/api/skin', { weaponId: w.id, skinId: skin.id, chromaId: chroma.id }, 15000);
+    toast(`${w.name}: ${skin.name} ✓`, true);
+  } catch (e) {
+    toast(e.noAnswer ? 'Sem resposta do PC — confira a coleção no jogo' : e.message);
+  } finally {
+    wpBusy(false);
+    if (wpWeapon === w.id) openSkins(w.id);
+  }
+}
+
+for (const b of document.querySelectorAll('.skins-btn')) b.onclick = openWeapons;
+$('#wp-back').onclick = openWeapons;
+$('#wp-close').onclick = closeWeapons;
+$('#wp-sheet').onclick = e => { if (e.target.id === 'wp-sheet') closeWeapons(); };
+
+// ---------- buttons ----------
+$('#find-btn').onclick = () => act('/api/queue/start');
+$('#cancel-btn').onclick = () => act('/api/queue/stop');
+$('#info-btn').onclick = () => $('#sheet').classList.remove('hidden');
+$('#close-sheet').onclick = () => $('#sheet').classList.add('hidden');
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); };
+$('#unpair-btn').onclick = () => { key = ''; store.del('vr-key'); state = null; $('#sheet').classList.add('hidden'); show('pair'); };
+$('#pair').onsubmit = e => {
+  e.preventDefault();
+  key = $('#pair-code').value.trim().toLowerCase();
+  store.set('vr-key', key);
+  poll();
+};
+
+poll();
+</script>
+</body>
+</html>
