@@ -1,6 +1,6 @@
 {
   "name": "valorant-remote",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Troque o modo, entre na fila e trave seu agente do Valorant pelo celular.",
   "private": true,
   "scripts": {

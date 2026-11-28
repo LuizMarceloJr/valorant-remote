@@ -22,6 +22,9 @@ const OWNED = [A.omen, A.killjoy, A.reyna, A.raze, A.cypher, A.viper];
 const T = process.env.DEMO_FAST === '1'
   ? { queue: 3000, found: 2000, select: 45000, game: 8000, range: 12000 }
   : { queue: 6000, found: 3000, select: 80000, game: 20000, range: 30000 };
+// DEMO_SLOW_MS=1800 makes Riot's servers (party, agent select) answer that late, as they sometimes do
+// in real games, to see what the phone shows then.
+const SLOW_MS = Number(process.env.DEMO_SLOW_MS) || 0;
 
 let phase = 'MENUS', partyState = 'DEFAULT', queueId = 'unrated', queuedAt = 0, foundAt = 0, pregame = null, gameEnd = 0;
 let flow = 'Matchmaking'; // 'ShootingRange' while in the Range
@@ -132,9 +135,10 @@ http.createServer((req, res) => {
   let raw = '';
   req.on('data', c => raw += c);
   req.on('end', async () => {
+    const p = new URL(req.url, 'http://x').pathname, m = req.method;
+    if (SLOW_MS && /^\/(parties|pregame)\//.test(p)) await new Promise(r => setTimeout(r, SLOW_MS));
     advance();
     const body = raw ? JSON.parse(raw) : {};
-    const p = new URL(req.url, 'http://x').pathname, m = req.method;
     const route = `${m} ${p}`;
     let match;
 

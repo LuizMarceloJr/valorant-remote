@@ -165,6 +165,9 @@
   /* whenever what's on screen might be out of date */
   #stale { position: sticky; top: 61px; z-index: 7; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 16px; font: 600 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #ffdce1; background: #2a1418; border-bottom: 1px solid var(--red-dk); }
   #stale::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--red); animation: blink 1.2s steps(1) infinite; }
+  /* the PC answers, but Riot's servers are late in answering it: not the phone's connection */
+  #stale.late { color: #f5e3b8; background: #2a2314; border-bottom-color: #6b5420; }
+  #stale.late::before { background: var(--amber); }
   body.stale main, body.stale #dock { opacity: .45; }
   /* Floats above the page and lets taps through: hiding it can never move what is being tapped. */
   #sound-hint { position: fixed; left: 50%; bottom: calc(14px + var(--safe-b)); transform: translateX(-50%); z-index: 8; pointer-events: none; display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 9px 14px; font-size: 12.5px; background: var(--lcd); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
@@ -258,6 +261,11 @@
   .msgs { display: flex; flex-direction: column; gap: 6px; }
   .msg { max-width: 82%; padding: 8px 11px; font-size: 14.5px; line-height: 1.35; background: var(--key); border: 1px solid var(--rule); border-radius: 10px; white-space: pre-wrap; word-break: break-word; }
   .msg.mine { align-self: flex-end; background: #2b171b; border-color: #4a2229; }
+  /* speaking a message: the key opens the keyboard, whose own dictation turns speech into text */
+  #so-mic { --h: 44px; width: 44px; flex: none; margin: 0; padding: 0; }
+  #so-mic svg { width: 20px; height: 20px; }
+  #so-hint { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px 0; font: 500 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+  #so-hint::before { content: ''; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--amber); animation: blink 1.2s steps(1) infinite; }
   .msg time { display: block; margin-top: 3px; font: 500 9.5px var(--mono); letter-spacing: .08em; color: var(--label); }
   #so-form { display: flex; gap: 8px; padding: 10px 14px calc(12px + var(--safe-b)); border-top: 1px solid var(--rule); }
   .wp-head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--rule); }
@@ -285,7 +293,7 @@
   #toast.ok::before { background: var(--green); }
 
   @media (prefers-reduced-motion: reduce) {
-    .blink, #stale::before, #sound-hint::before, .invite-card::before, .scan i, #v-found h2 { animation: none; }
+    .blink, #stale::before, #sound-hint::before, .invite-card::before, #so-hint::before, .scan i, #v-found h2 { animation: none; }
   }
 </style>
 </head>
@@ -444,7 +452,8 @@
   <div class="inner">
     <div class="wp-head"><button id="so-back" style="visibility:hidden" aria-label="Voltar">‹</button><h3 id="so-title">Amigos</h3><button id="so-close" aria-label="Fechar">✕</button></div>
     <div id="so-body"></div>
-    <form id="so-form" class="hidden"><input id="so-input" maxlength="500" autocomplete="off" placeholder="Mensagem…"><button class="btn primary" id="so-send">Enviar</button></form>
+    <p id="so-hint" class="hidden">Toque no microfone do teclado e fale. Depois toque em Enviar.</p>
+    <form id="so-form" class="hidden"><input id="so-input" maxlength="500" autocomplete="off" placeholder="Mensagem…"><button type="button" class="btn" id="so-mic" aria-label="Falar a mensagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="btn primary" id="so-send">Enviar</button></form>
   </div>
 </div>
 <div id="toast" class="hidden"></div>
@@ -991,6 +1000,7 @@ async function openConversation(fr) {
   soPid = fr.pid;
   $('#so-back').style.visibility = '';
   $('#so-title').textContent = fr.name;
+  $('#so-hint').classList.add('hidden');
   $('#so-form').classList.remove('hidden');
   $('#so-body').replaceChildren(elt('p', '', 'Carregando a conversa…'));
   await loadMessages(true);
@@ -1032,6 +1042,7 @@ $('#so-form').onsubmit = async e => {
   try {
     await api('POST', '/api/chat', { pid: soPid, message: text }, 8000);
     input.value = '';
+    $('#so-hint').classList.add('hidden');
     await loadMessages(true);
   } catch (err) {
     toast(err.noAnswer ? 'Sem resposta do PC — a mensagem pode não ter ido' : err.message);
@@ -1039,6 +1050,10 @@ $('#so-form').onsubmit = async e => {
     soBusy(false); $('#so-send').disabled = false;
   }
 };
+// Speaking a message: the phone's own keyboard dictation (Gboard, the iPhone keyboard) turns speech
+// into text. A page opened over http:// can't use the microphone itself (browsers allow that only on
+// https), so this key opens the keyboard and says where its microphone is.
+$('#so-mic').onclick = () => { $('#so-hint').classList.remove('hidden'); $('#so-input').focus(); };
 $('#so-back').onclick = () => { msgsKey = ''; openSocial(); };
 $('#so-close').onclick = closeSocial;
 $('#social-sheet').onclick = e => { if (e.target.id === 'social-sheet') closeSocial(); };
@@ -1128,7 +1143,7 @@ async function poll() {
     // The PC was updated while this page was open: load the matching phone app.
     if (s.version && appVersion && s.version !== appVersion) return location.reload();
     appVersion ||= s.version;
-    const wasLost = lastOkAt && Date.now() - lastOkAt > 2500;
+    const wasLost = lastOkAt && Date.now() - lastOkAt > LOST_MS;
     state = s;
     stateAt = startedAt; // count time from when we asked, so countdowns never run ahead of reality
     lastOkAt = Date.now();
@@ -1148,10 +1163,18 @@ async function poll() {
   }
 }
 
-// A red banner whenever what's on screen might be out of date.
+// A red banner when the PC stops answering. Wi-Fi can hold one answer back for a few seconds (power
+// saving), so it takes two in a row. An amber one when the PC answers but its picture of the game is
+// late: Riot's servers are slow to answer the PC, which is not the phone's connection.
+const LOST_MS = 4000, LATE_MS = 5000;
 function paintConnection() {
-  const lost = !!state && (Date.now() - lastOkAt > 2500 || state.stateAgeMs > 2500);
-  $('#stale').classList.toggle('hidden', !lost);
+  const lost = !!state && Date.now() - lastOkAt > LOST_MS;
+  const late = !!state && !lost && state.stateAgeMs > LATE_MS;
+  const banner = $('#stale');
+  const text = late ? 'O servidor da Riot está demorando para responder ao PC — aguarde um instante.' : 'Sem conexão com o PC — o que você vê pode estar desatualizado. Reconectando…';
+  if (banner.textContent !== text) banner.textContent = text;
+  banner.classList.toggle('hidden', !lost && !late);
+  banner.classList.toggle('late', late);
   document.body.classList.toggle('stale', lost);
   $('#dot').classList.toggle('on', !lost && !!state?.connected);
 }

@@ -473,17 +473,21 @@ function phaseOf(pr) {
 
 // ---------- party and queue ----------
 const QUEUES = new Set(['competitive', 'unrated', 'swiftplay', 'spikerush', 'deathmatch', 'ggteam', 'hurm']);
-const partyCache = { at: 0, data: null };
+const partyCache = { at: 0, data: null, started: 0, stored: 0, forgot: 0 };
+// After a party action, whatever was read before it is out of date, reads still on their way included.
+const forgetParty = () => { partyCache.data = null; partyCache.stored = partyCache.started; partyCache.forgot++; };
 
 async function getParty(fresh = false) {
   if (!fresh && partyCache.data && Date.now() - partyCache.at < 5000) return partyCache.data;
+  const mine = ++partyCache.started;
   const s = await getSession();
   const me = await glz('GET', `/parties/v1/players/${s.puuid}`);
   if (!me?.CurrentPartyID) throw fail('Grupo não encontrado — abra o menu do Valorant', 409);
   const party = await glz('GET', `/parties/v1/parties/${me.CurrentPartyID}`);
   // invites this player received to other parties travel on the player, not on the party
   party.receivedInvites = (me.Invites || []).filter(i => i?.PartyID && i.PartyID !== party.ID);
-  Object.assign(partyCache, { at: Date.now(), data: party });
+  // reads can overlap (see readLobby): one that comes back late never replaces a newer one
+  if (mine > partyCache.stored) { partyCache.stored = mine; Object.assign(partyCache, { at: Date.now(), data: party }); }
   return party;
 }
 
@@ -529,7 +533,7 @@ async function partyAction(method, suffix, body, { leaderOnly = true } = {}) {
   try {
     await glz(method, `/parties/v1/parties/${party.ID}${suffix}`, body);
   } catch (e) { await logFailure(`party ${suffix}`, e); throw e; }
-  partyCache.data = null;
+  forgetParty();
 }
 
 // Invites go by Riot ID ("Name#TAG"), like the game's own invite box; a friend tapped on the phone
@@ -554,7 +558,7 @@ async function kick(puuid) {
   if (!(party.Members || []).find(m => m.Subject === s.puuid)?.IsOwner) throw fail('Só o líder do grupo pode remover alguém', 409);
   if (puuid === s.puuid || !(party.Members || []).some(m => m.Subject === puuid)) throw fail('Esse jogador não está no seu grupo', 400);
   try { await glz('DELETE', `/parties/v1/players/${puuid}`); } catch (e) { await logFailure('kick', e); throw e; }
-  partyCache.data = null;
+  forgetParty();
   return { ok: true };
 }
 
@@ -563,7 +567,7 @@ async function joinParty(partyId) {
   if (!party.receivedInvites.some(i => i.PartyID === partyId)) throw fail('Esse convite não existe mais', 409);
   const s = await getSession();
   try { await glz('POST', `/parties/v1/players/${s.puuid}/joinparty/${partyId}`); } catch (e) { await logFailure('join party', e); throw e; }
-  partyCache.data = null;
+  forgetParty();
   return { ok: true };
 }
 
@@ -576,7 +580,7 @@ async function startRange() {
   const s = await getSession();
   const body = { gameType: 'ShootingRange', module: '' };
   try { await glz('POST', `/parties/v1/players/${s.puuid}/startsoloexperience`, body); } catch (e) { await logFailure('start range', e); throw e; }
-  partyCache.data = null;
+  forgetParty();
   return { ok: true };
 }
 
@@ -726,13 +730,39 @@ let pregameReadAt = 0;
 let gameAnswered = false;
 let missedScans = 0;
 
-async function refresh() {
+// Riot's servers (party, names) sometimes take seconds to answer. The loop waits for them only this
+// long: a slower answer is used on the next loop, so the game's phase still reaches the phone every
+// second instead of looking like a lost connection. After a phone action it waits in full, so the
+// phone sees the result of what it just did.
+const REMOTE_WAIT_MS = 600;
+const lobbyRead = { seq: 0, applied: 0, running: null, forgot: 0, summary: null };
+function readLobby(puuid, fresh) {
+  // one read on its way is enough, unless the party changed after it left (a phone action forgot it)
+  if (lobbyRead.running && !fresh && lobbyRead.forgot === partyCache.forgot) return lobbyRead.running;
+  const seq = ++lobbyRead.seq;
+  lobbyRead.forgot = partyCache.forgot;
+  const run = getParty(fresh)
+    .then(party => summarizeParty(party, puuid))
+    .then(lobby => {
+      if (seq < lobbyRead.applied) return;
+      lobbyRead.applied = seq;
+      lobbyRead.summary = lobby;
+      // shown as soon as it arrives: a loop that started earlier must not hide it until the next one
+      if (state.phase === 'Lobby' || state.phase === 'Matchmaking') state = { ...state, lobby };
+    }, () => {})
+    .finally(() => { if (lobbyRead.running === run) lobbyRead.running = null; });
+  lobbyRead.running = run;
+  return run;
+}
+
+async function refresh(waitFull = false) {
   const seq = ++refreshSeq;
   const setState = s => applyState(s, seq);
+  const wait = promise => waitFull ? promise : Promise.race([promise, sleep(REMOTE_WAIT_MS)]);
   if (!riot) {
     riot = findRiotClient();
     if (!riot) { missedScans++; setState({ connected: false, reason: 'riot' }); return; }
-    missedScans = 0; session = null; player = null; ownedCache.list = null;
+    missedScans = 0; session = null; player = null; ownedCache.list = null; lobbyRead.summary = null;
   }
 
   let s, presence;
@@ -767,10 +797,10 @@ async function refresh() {
   const next = { connected: true, phase, player };
 
   if (phase === 'Lobby' || phase === 'Matchmaking') {
+    // Coming back from a match, the party seen before it is no longer the truth: show none until the new one is read.
+    if (state.phase !== 'Lobby' && state.phase !== 'Matchmaking') lobbyRead.summary = null;
     // The party is only re-read every 5 s (and right after a phone action), not on every loop.
-    const party = await getParty(phase !== state.phase).catch(() => null);
-    if (party) next.lobby = await summarizeParty(party, s.puuid);
-    else if (state.lobby) next.lobby = state.lobby;
+    await wait(readLobby(s.puuid, phase !== state.phase));
   } else if (phase === 'Pregame') {
     try {
       const matchId = pregameId.puuid === s.puuid && pregameId.matchId ? pregameId.matchId : await currentPregame();
@@ -787,7 +817,7 @@ async function refresh() {
       }
     } catch (e) {
       if (e.status === 404) pregameId.matchId = null; // that agent select is over
-      // one slow or refused read keeps the last picture; the phone marks it as out of date after 2.5 s
+      // one slow or refused read keeps the last picture; the phone says Riot is late after 5 s
       else if (state.pregame) return;
     }
   }
@@ -795,9 +825,11 @@ async function refresh() {
   if (phase !== 'Pregame') { pregameId.matchId = null; pregameSeen = { matchId: null, at: 0, grace: 5000 }; }
 
   // Private messages, in any phase (a friend can write during a match too).
-  await refreshChat().catch(() => {});
+  await wait(refreshChat().catch(() => {}));
   next.chat = { unread: chatState.unread, last: chatState.last };
 
+  // the newest party there is, even one that arrived while this loop was waiting on something else
+  if ((phase === 'Lobby' || phase === 'Matchmaking') && lobbyRead.summary) next.lobby = lobbyRead.summary;
   setState(next);
 }
 
@@ -1000,7 +1032,7 @@ const server = http.createServer(async (req, res) => {
       const what = agent || (result?.skin ? `${result.weapon}: ${result.skin}` : result?.invited || (result?.to ? `para ${result.to}` : ''));
       console.log(`Celular: ${ACTION_NAMES[pathname]}${what ? ` ${what}` : ''} ✓`);
     }
-    if (req.method === 'POST') { pregameReadAt = 0; await refresh().catch(() => {}); } // so the phone's next poll sees the result
+    if (req.method === 'POST') { pregameReadAt = 0; await refresh(true).catch(() => {}); } // so the phone's next poll sees the result
     return send(res, 200, result ?? { ok: true });
   } catch (e) {
     if (pathname.startsWith('/api/') && req.method === 'POST') console.log(`Celular: ${ACTION_NAMES[pathname] || pathname} falhou — ${e.message}`);
