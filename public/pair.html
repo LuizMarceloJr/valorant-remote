@@ -6,157 +6,167 @@
 <title>Valorant Remote</title>
 <link rel="icon" href="/icon.svg">
 <style>
-  @font-face { font-family: 'Teko'; src: url(/fonts/teko-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
-  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
-  @font-face { font-family: 'Inter'; src: url(/fonts/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
-  :root { --red: #ff4655; --text: #ece8e1; --muted: #8b978f; --green: #3ed37e; --yellow: #e8b84a; --panel: rgba(15, 25, 35, .88); --line: rgba(236, 232, 225, .1); }
+  @font-face { font-family: 'Plex Mono'; src: url(/fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; }
+  @font-face { font-family: 'Plex Mono'; src: url(/fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+  @font-face { font-family: 'Teko'; src: url(/fonts/teko-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+  /* The window reads like the faceplate of a device, since the app is a remote: one cell per signal,
+     LEDs for state and the pairing key on its own display. Colour always means something: green is
+     linked, amber is waiting, red is the key. Same bundled mono face as the phone, so both match. */
+  :root { --body: #111315; --panel: #17191c; --rule: #2a2e33; --label: #868c93; --text: #e6e4df; --lcd: #0c0e10;
+    --red: #ff4655; --green: #3ed37e; --amber: #e8b84a; --off: #3a3f45; color-scheme: dark; }
   * { box-sizing: border-box; }
-  html { background: radial-gradient(90% 70% at 85% 0%, rgba(255, 70, 85, .16), transparent 60%), radial-gradient(120% 90% at 0% 100%, #1b2a38, #0f1923 65%) fixed, #0f1923; }
-  body { margin: 0; min-height: 100vh; color: var(--text); font: 400 15px/1.5 'Inter', system-ui, sans-serif; }
-  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 22px 28px 26px; }
+  html { background: var(--body); }
+  body { margin: 0; color: var(--text); font: 500 13px/1.4 'Plex Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace; }
 
-  /* top bar */
-  header { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-  header img { width: 46px; height: 46px; }
-  h1 { margin: 0; font: 700 40px/1 'Teko', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-  h1 span { color: var(--red); }
-  header .ver { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .face { position: fixed; inset: 20px; display: grid; gap: 1px; background: var(--rule); border: 1px solid var(--rule);
+    grid-template-columns: minmax(300px, 400px) 1fr 1fr; grid-template-rows: 44px auto 1fr auto 38px;
+    grid-template-areas: "head head head" "qr game phone" "qr key key" "qr net power" "foot foot foot"; }
+  .face > * { position: relative; min-width: 0; margin: 0; padding: 16px 18px; background: var(--panel); }
+  .lbl { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--label); }
+  .val { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 19px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
+  .val + .lbl { margin-top: 10px; }
+  .led { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--off); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35), 0 0 0 3px rgba(255, 255, 255, .04); }
+  .led.on { background: var(--green); }
+  .led.wait { background: var(--amber); }
+  .led.err { background: var(--red); }
+  .led.blink { animation: blink 1.2s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
 
-  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 22px; margin-top: 22px; }
-  .card { position: relative; padding: 20px 22px; background: var(--panel); border: 1px solid var(--line); }
-  .card.accent { border-top: 3px solid var(--red); }
-  h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font: 700 23px/1 'Teko', sans-serif; color: var(--red); letter-spacing: .06em; text-transform: uppercase; }
-  h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 70, 85, .5), transparent); }
+  header, footer { display: flex; align-items: center; gap: 16px; padding-block: 0; }
+  header { grid-area: head; }
+  header b { font-size: 13px; font-weight: 600; letter-spacing: .14em; }
+  header .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  #upd { color: var(--amber); }
+  #upd:not(:empty)::before { content: '· '; color: var(--label); }
+  #power-txt { color: var(--text); }
+  footer { grid-area: foot; justify-content: space-between; }
 
-  /* QR column */
-  #qr { width: 100%; aspect-ratio: 1; padding: 12px; background: #fff; }
-  #qr svg { width: 100%; height: 100%; display: block; }
-  .addr { margin-top: 12px; font: 600 13px/1.35 'Inter', sans-serif; word-break: break-all; color: var(--muted); }
-  .code { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-  .code b { font: 700 32px/1 'Teko', sans-serif; letter-spacing: .22em; color: var(--text); }
-  select { margin-top: 10px; width: 100%; background: #0b131b; color: var(--text); border: 1px solid #3a4652; padding: 7px; font: inherit; font-size: 13px; }
+  /* CH-1: the QR code, the one thing this window is for */
+  #ch1 { grid-area: qr; display: flex; flex-direction: column; }
+  #qr { width: min(100%, 330px, 50vh); aspect-ratio: 1; margin: auto; padding: 18px; background: #fff; }
+  #qr svg { display: block; width: 100%; height: 100%; }
+  #qr.none { display: grid; place-items: center; padding: 24px; background: none; border: 1px dashed var(--rule); text-align: center; line-height: 1.7; }
+  .hint { margin: 0; }
+  .hint strong { font-size: 13px; font-weight: 600; letter-spacing: .08em; }
+  .hint .lbl { display: block; margin-top: 6px; }
 
-  /* status */
-  .status { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
-  .stat { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
-  .stat .k { font: 700 19px/1 'Teko', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .stat .v { margin-top: 4px; font-weight: 600; }
-  .dot { width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px rgba(255, 70, 85, .7); flex: none; }
-  .dot.on { background: var(--green); box-shadow: 0 0 9px rgba(62, 211, 126, .9); }
-  .dot.warn { background: var(--yellow); box-shadow: none; }
-  .muted { color: var(--muted); font-weight: 400; }
+  #cell-game { grid-area: game; }
+  #cell-phone { grid-area: phone; }
+  /* the moment the phone pairs: the cell flashes LINK OK, then settles on its green LED */
+  #cell-phone.link::after { content: 'link ok'; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    font-size: 22px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: var(--green); background: #16201b; animation: link 2.4s linear forwards; }
+  @keyframes link { 0%, 20%, 40%, 80% { opacity: 1; } 10%, 30% { opacity: .35; } 100% { opacity: 0; } }
 
-  /* first steps */
-  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: step; }
-  ol li { counter-increment: step; padding: 14px 16px; font-size: 14px; color: var(--muted); background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
-  ol li::before { content: counter(step, decimal-leading-zero); display: block; margin-bottom: 6px; font: 700 30px/1 'Teko', sans-serif; color: var(--red); }
-  ol li b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
-  ol li.done { opacity: .5; }
-  ol li.done::before { content: '✓'; color: var(--green); }
+  #cell-key { grid-area: key; display: flex; flex-direction: column; }
+  .lcd { flex: 1; min-height: 96px; margin: 14px 0 10px; display: grid; place-items: center; background: var(--lcd); border: 1px solid var(--rule); border-radius: 6px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .5); }
+  #key { padding: .14em 0 0 .16em; font: 600 clamp(48px, min(10vw, 17vh), 118px)/1 'Teko', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--red); }
 
-  ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
-  #recent li { padding: 6px 0; border-bottom: 1px solid var(--line); }
-  #recent li:last-child { border-bottom: 0; }
-  #recent time { color: var(--muted); margin-right: 10px; font-variant-numeric: tabular-nums; }
-  .right { display: grid; gap: 22px; align-content: start; }
+  #cell-net { grid-area: net; }
+  #cell-power { grid-area: power; }
+  #cell-net .val, #cell-power .val { font-size: 16px; }
+  /* the address doubles as the network picker when the PC has more than one */
+  select { appearance: none; field-sizing: content; max-width: 100%; margin: 0; padding: 0 18px 0 0; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23868c93' stroke-width='1.5'/%3E%3C/svg%3E") right center no-repeat; }
+  select:disabled { padding: 0; background: none; opacity: 1; color: inherit; cursor: default; }
+  select:focus-visible { outline: 1px solid var(--red); outline-offset: 4px; }
+  option { background: var(--panel); }
 
-  footer { margin-top: 22px; font-size: 12px; color: var(--muted); }
-  footer p { margin: 6px 0 0; }
-  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } ol { grid-template-columns: 1fr; } .status { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    .led.blink { animation: none; }
+    #cell-phone.link::after { animation: link-still 2.4s steps(1) forwards; }
+  }
+  @keyframes link-still { to { opacity: 0; } }
+
+  @media (max-width: 760px) {
+    .face { position: static; margin: 12px; grid-template-columns: 1fr; grid-template-rows: none;
+      grid-template-areas: "head" "qr" "game" "phone" "key" "net" "power" "foot"; }
+    header, footer { flex-wrap: wrap; padding-block: 12px; }
+    #qr { width: min(100%, 330px); margin: 20px auto; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="face">
   <header>
-    <img src="/icon.svg" alt="">
-    <h1>Valorant <span>Remote</span></h1>
-    <div class="ver"><span class="dot on" id="ver-dot"></span><span id="version"></span></div>
+    <b>VALORANT REMOTE</b><span class="lbl">modelo vr-1</span>
+    <div class="right"><span class="lbl" id="fw"></span><span class="lbl" id="upd"></span><i class="led on" id="power"></i><span class="lbl" id="power-txt">ligado</span></div>
   </header>
 
-  <div class="grid">
-    <section class="card accent">
-      <h2>Celular</h2>
-      <div id="qr"></div>
-      <div class="addr" id="url"></div>
-      <select id="pick" hidden></select>
-      <div class="code">Código de pareamento <b id="key"></b></div>
-    </section>
+  <section id="ch1">
+    <div class="lbl">ch-1 · pareamento</div>
+    <div id="qr"></div>
+    <p class="hint"><strong>APONTE A CÂMERA DO CELULAR</strong><span class="lbl">mesmo wi-fi deste pc</span></p>
+  </section>
 
-    <div class="right">
-      <section class="card">
-        <h2>Status</h2>
-        <div class="status">
-          <div class="stat"><span class="dot" id="game-dot"></span><div><div class="k">Valorant</div><div class="v" id="game"></div></div></div>
-          <div class="stat"><span class="dot" id="phone-dot"></span><div><div class="k">Celular</div><div class="v" id="phone"></div></div></div>
-        </div>
-      </section>
+  <section id="cell-game"><div class="lbl">sinal · valorant</div><div class="val"><i class="led" id="game-led"></i><span id="game"></span></div><div class="lbl" id="game-sub"></div></section>
+  <section id="cell-phone"><div class="lbl">sinal · celular</div><div class="val"><i class="led" id="phone-led"></i><span id="phone"></span></div><div class="lbl" id="phone-sub"></div></section>
 
-      <section class="card">
-        <h2>Como usar</h2>
-        <ol>
-          <li id="step-game"><b>Abra o Valorant</b>Faça login no Riot Client e entre no jogo neste PC.</li>
-          <li id="step-phone"><b>Escaneie o QR code</b>Com a câmera do celular, no mesmo Wi-Fi deste PC. Só precisa uma vez.</li>
-          <li><b>Jogue pelo celular</b>Grupo, fila, agente, skins e mensagens. Use "Adicionar à tela de início".</li>
-        </ol>
-      </section>
+  <section id="cell-key"><div class="lbl">chave de pareamento</div><div class="lcd"><span id="key"></span></div><div class="lbl">se a câmera não ler o qr, digite no celular</div></section>
 
-      <section class="card">
-        <h2>Recentes</h2>
-        <ul id="recent"><li class="muted">Nada ainda.</li></ul>
-      </section>
-    </div>
-  </div>
+  <section id="cell-net"><div class="lbl">frequência · rede</div><div class="val"><select id="pick" title="Trocar de rede"></select></div><div class="lbl" id="net-sub"></div></section>
+  <section id="cell-power"><div class="lbl">alimentação</div><div class="val">bandeja do sistema</div><div class="lbl">fechar a janela não desliga o app</div></section>
 
-  <footer>
-    <p>O Valorant Remote continua rodando na bandeja do sistema quando você fecha esta janela. Clique com o botão direito no ícone para fechar de vez.</p>
-    <p>A Riot não dá suporte oficial a apps que agem no jogo. Use por sua conta e risco.</p>
-    <p style="font-size:11px">O Valorant Remote não é endossado pela Riot Games e não reflete as opiniões da Riot Games nem de ninguém envolvido oficialmente na produção ou gestão das propriedades da Riot Games. Riot Games, VALORANT e todas as propriedades associadas são marcas comerciais ou registradas da Riot Games, Inc.</p>
-  </footer>
+  <footer><span class="lbl">não oficial · não endossado pela riot games</span><span class="lbl">uso por sua conta e risco</span></footer>
 </div>
 <script>
   // QR codes are generated on the PC, so this page works without internet.
   const codes = __CODES__;
   const $ = s => document.querySelector(s);
   const pick = $('#pick');
-  function draw(i) { $('#url').textContent = codes[i].url; $('#qr').innerHTML = codes[i].svg; }
-  if (!codes.length) $('#url').textContent = 'Nenhuma rede encontrada. Conecte este PC ao Wi-Fi ou ao cabo.';
-  else {
-    if (codes.length > 1) {
-      pick.hidden = false;
-      codes.forEach((c, i) => pick.add(new Option(c.url.replace(/#.*/, ''), i)));
-      pick.onchange = () => draw(Number(pick.value));
-    }
-    draw(0);
+  if (!codes.length) {
+    $('#qr').className = 'none lbl';
+    $('#qr').textContent = 'Nenhuma rede encontrada. Conecte este PC ao Wi-Fi ou ao cabo.';
+    pick.add(new Option('sem rede'));
+    pick.disabled = true;
+  } else {
+    codes.forEach((c, i) => pick.add(new Option(c.url.replace(/^https?:\/\//, '').replace(/\/?#.*/, ''), i)));
+    pick.disabled = codes.length === 1;
+    pick.onchange = () => { $('#qr').innerHTML = codes[pick.value].svg; };
+    pick.onchange();
   }
-  const PHASES = { Lobby: 'No lobby', Matchmaking: 'Na fila', MatchFound: 'Partida encontrada!', Pregame: 'Seleção de agentes', InGame: 'Em partida', Range: 'Campo de treinamento', Loading: 'Cliente carregando…' };
-  const REASON = { riot: 'abra o Riot Client', login: 'faça login no Riot Client', game: 'abra o Valorant' };
-  const UPDATE = { checking: 'procurando atualizações…', latest: 'atualizado', available: 'versão nova disponível', downloading: 'baixando atualização…', ready: 'atualização pronta, instala depois da seleção', installing: 'instalando atualização…', failed: 'falha ao procurar atualização, tenta de novo depois', off: 'atualizações desligadas' };
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-  let busy = false;
+  $('#net-sub').textContent = codes.length > 1 ? 'clique no endereço para trocar de rede' : 'rede deste pc';
+
+  const PHASES = { Lobby: 'No lobby', Matchmaking: 'Na fila', MatchFound: 'Partida encontrada', Pregame: 'Seleção de agentes', InGame: 'Em partida', Range: 'Campo de treinamento', Loading: 'Carregando' };
+  const REASON = { riot: 'Abra o Riot Client', login: 'Faça login no Riot', game: 'Abra o Valorant' };
+  // "up to date" and "checking" are the normal case and say nothing worth showing
+  const UPDATE = { available: v => `versão ${v} disponível`, downloading: v => `baixando ${v}`, ready: v => `${v} instala após a seleção`, installing: v => `instalando ${v}`, failed: () => 'falha ao procurar atualização' };
+  const led = (sel, state) => { $(sel).className = 'led' + (state ? ' ' + state : ''); };
+  let busy = false, phoneWas = null;
   async function refresh() {
     if (busy) return;
     busy = true;
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 3000);
     try {
       const s = await (await fetch('/local-status', { cache: 'no-store', signal: ctrl.signal })).json();
+      led('#power', 'on');
+      $('#power-txt').textContent = 'ligado';
+      $('#fw').textContent = `firmware ${s.version}`;
+      const up = UPDATE[s.update?.status];
+      $('#upd').textContent = up ? up(s.update.version || '') : '';
       $('#key').textContent = s.key;
-      $('#game-dot').className = 'dot' + (s.game.connected ? ' on' : '');
-      $('#game').innerHTML = s.game.connected
-        ? `Conectado <span class="muted">· ${esc(s.game.player)} · ${esc(PHASES[s.game.phase] || s.game.phase)}</span>`
-        : `Não encontrado <span class="muted">· ${REASON[s.game.reason] || REASON.game}</span>`;
-      $('#phone-dot').className = 'dot' + (s.phone.connected ? ' on' : s.phone.ever ? ' warn' : '');
-      $('#phone').innerHTML = s.phone.connected ? `Conectado <span class="muted">· ${esc(s.phone.ip)}</span>` : s.phone.ever ? 'Desconectado <span class="muted">· celular em repouso ou app fechado</span>' : 'Aguardando <span class="muted">· escaneie o QR code</span>';
-      $('#step-game').classList.toggle('done', !!s.game.connected);
-      $('#step-phone').classList.toggle('done', !!s.phone.ever);
-      const st = s.update?.status;
-      $('#version').innerHTML = `v${esc(s.version)} <span class="muted">· ${esc(UPDATE[st] || '')}${s.update?.version ? ' ' + esc(s.update.version) : ''}</span>`;
-      $('#ver-dot').className = 'dot ' + (st === 'failed' ? '' : st === 'ready' || st === 'downloading' || st === 'available' ? 'warn' : 'on');
-      $('#recent').innerHTML = s.recent.length ? s.recent.slice().reverse().map(r => `<li><time>${new Date(r.time).toTimeString().slice(0, 5)}</time>${esc(r.text)}</li>`).join('') : '<li class="muted">Nada ainda.</li>';
+      const { game, phone } = s;
+      led('#game-led', game.connected ? 'on' : '');
+      $('#game').textContent = game.connected ? PHASES[game.phase] || game.phase || 'Conectado' : REASON[game.reason] || REASON.game;
+      $('#game-sub').textContent = game.connected ? 'cliente conectado' : 'jogo não encontrado';
+      led('#phone-led', phone.connected ? 'on' : phone.ever ? 'wait' : 'wait blink');
+      $('#phone').textContent = phone.connected ? 'Conectado' : phone.ever ? 'Desconectado' : 'Aguardando';
+      $('#phone-sub').textContent = phone.connected ? phone.ip || 'pareado' : phone.ever ? 'em repouso ou fechado' : 'escaneie o ch-1';
+      if (phoneWas === false && phone.connected) { // restart the flash, even if it already ran once
+        const cell = $('#cell-phone');
+        cell.classList.remove('link');
+        void cell.offsetWidth;
+        cell.classList.add('link');
+      }
+      phoneWas = !!phone.connected;
     } catch {
-      $('#game').textContent = 'O Valorant Remote não está rodando';
-      $('#game-dot').className = 'dot';
+      led('#power', 'err');
+      $('#power-txt').textContent = 'desligado';
+      led('#game-led', 'err');
+      $('#game').textContent = 'App desligado';
+      $('#game-sub').textContent = 'abra o valorant remote de novo';
+      led('#phone-led', '');
       $('#phone').textContent = '—';
-      $('#phone-dot').className = 'dot';
+      $('#phone-sub').textContent = '';
     } finally {
       clearTimeout(timer);
       busy = false;

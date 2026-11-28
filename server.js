@@ -41,15 +41,6 @@ const readPublic = file => sea ? Buffer.from(sea.getAsset(file)) : fs.readFileSy
 const BACKGROUND = process.argv.includes('--background');
 const ui = BACKGROUND ? null : createConsoleUI();
 
-// The last few log lines, for the status page (the console window shows its own copy).
-const recentLog = [];
-const logToConsole = console.log;
-console.log = (...args) => {
-  recentLog.push({ time: Date.now(), text: args.join(' ') });
-  if (recentLog.length > 8) recentLog.shift();
-  logToConsole(...args);
-};
-
 function fatal(msg) {
   if (BACKGROUND) {
     tray.showMessage('Valorant Remote', msg).then(() => process.exit(1));
@@ -660,7 +651,7 @@ function checkUnlocked(matchId) {
 
 // Keep the last failure on disk so problems in real games can be diagnosed afterwards.
 async function logFailure(step, err) {
-  if (!ui) logToConsole(`${step} falhou: ${err.status || ''} ${err.message}`);
+  if (!ui) console.log(`${step} falhou: ${err.status || ''} ${err.message}`);
   const match = pregameId.matchId ? await readPregame(pregameId.matchId).catch(() => null) : null;
   try {
     fs.writeFileSync(path.join(DATA_DIR, 'debug-last-error.json'),
@@ -869,7 +860,8 @@ const STATIC = {
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'],
 };
-const FONTS = ['teko-latin-600-normal', 'teko-latin-700-normal', 'inter-latin-400-normal', 'inter-latin-500-normal', 'inter-latin-600-normal', 'inter-latin-700-normal'];
+const FONTS = ['teko-latin-600-normal', 'teko-latin-700-normal', 'inter-latin-400-normal', 'inter-latin-500-normal', 'inter-latin-600-normal', 'inter-latin-700-normal',
+  'ibm-plex-mono-latin-400-normal', 'ibm-plex-mono-latin-500-normal', 'ibm-plex-mono-latin-600-normal'];
 for (const f of FONTS) STATIC[`/fonts/${f}.woff2`] = [`fonts/${f}.woff2`, 'font/woff2'];
 
 // Agent icons and map art, proxied from valorant-api.com's image host and kept in memory, so the
@@ -949,7 +941,6 @@ const server = http.createServer(async (req, res) => {
         version: VERSION, update, key: config.key, urls: lanUrls(),
         game: { connected: !!state.connected, reason: state.reason || '', phase: state.phase || '', player: state.player || '' },
         phone: { connected: Date.now() - phone.lastSeen < 6000, ever: !!phone.ip || !!config.everPaired, ip: phone.ip },
-        recent: recentLog.slice(-6),
       });
     }
 
@@ -1218,12 +1209,12 @@ function onListening() {
     });
     tick();
     setInterval(tick, 500);
-  } else if (!BACKGROUND) { // plain banner (not an event, so it stays out of "Recentes")
-    logToConsole('\n  O Valorant Remote está rodando.\n');
-    logToConsole('  No celular (mesmo Wi-Fi), abra:');
-    for (const u of lanUrls()) logToConsole(`    ${u}`);
-    logToConsole(`\n  Código de pareamento: ${config.key}`);
-    logToConsole(`  QR code para escanear: http://localhost:${port}/pair\n`);
+  } else if (!BACKGROUND) { // not a terminal, so no live screen: a plain banner
+    console.log('\n  O Valorant Remote está rodando.\n');
+    console.log('  No celular (mesmo Wi-Fi), abra:');
+    for (const u of lanUrls()) console.log(`    ${u}`);
+    console.log(`\n  Código de pareamento: ${config.key}`);
+    console.log(`  QR code para escanear: http://localhost:${port}/pair\n`);
   }
   if (BACKGROUND) startTray();
   // Opened by the player (the shortcut passes --open) or first run: show the window right away.
